@@ -1,0 +1,26 @@
+{
+  "name": "opencode-rewind-v2",
+  "version": "0.1.0",
+  "description": "Git-free prompt checkpoints and rollback for OpenCode V2. Adds /rewind, rewind_list and rewind_restore.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "rewind",
+    "checkpoint",
+    "rollback",
+    "snapshot"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}
