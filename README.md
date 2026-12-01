@@ -1,30 +1,31 @@
 # opencode-rewind-v2
 
-不依赖 Git 的检查点 / 回滚插件，用于 **OpenCode V2**。
+Git-free checkpoints and rollback for **OpenCode V2**.
 
-每次你提交一条普通提示词前，插件会把当前项目完整快照一份；之后任何时候都可以通过
-`/rewind` 把项目文件恢复到某个检查点。适合"AI 改坏了、我还没 commit"的场景。
+Before every ordinary prompt, the plugin snapshots your project. Later you can restore any
+checkpoint with `/rewind` — useful when the agent broke something you have not committed yet.
 
-> 为什么单独做一个：社区里的 `@nameused/opencode-rewind` 用的是 V1 插件 API
-> （`@opencode-ai/plugin`），在 OpenCode 2.x 上不会加载。这个版本按 V2 插件 API
-> （`@opencode/plugin`，`Plugin.define` + `setup(ctx)`）重写，行为保持一致。
+> Why this exists: the community plugin `@nameused/opencode-rewind` targets the V1 plugin API
+> (`@opencode-ai/plugin`) and does not load on OpenCode 2.x. This is a rewrite for the V2 plugin
+> API (`@opencode/plugin`, `Plugin.define` + `setup(ctx)`), keeping the same idea: prompt-based,
+> git-free snapshots.
 
-## 功能
+## Features
 
-| 能力 | 说明 |
+| Feature | Description |
 | --- | --- |
-| 自动检查点 | 每条普通提示词提交前自动快照整个项目（`/` 命令不触发） |
-| `/rewind` 命令 | 列出检查点 → 交互式选择 → 恢复 |
-| `rewind_list` 工具 | 让模型列出最近检查点 |
-| `rewind_restore` 工具 | 恢复到指定编号 |
-| 后悔药 | 每次恢复前自动再拍一个 `pre-restore` 快照 |
-| 不依赖 Git | 纯文件拷贝，非 Git 目录也能用 |
+| Automatic checkpoints | Snapshot the whole project before each ordinary prompt (`/` commands are skipped) |
+| `/rewind` command | List checkpoints, pick one interactively, restore it |
+| `rewind_list` tool | Let the model list recent checkpoints |
+| `rewind_restore` tool | Restore a checkpoint by number |
+| Undo the undo | A `pre-restore` snapshot is taken automatically before every restore |
+| No Git required | Plain file copies; works outside a repository |
 
-## 安装
+## Install
 
-### 方式一：项目内（最简单）
+### Project-local (simplest)
 
-把仓库放进项目的 `.opencode/plugins/` 下，无需改配置，OpenCode 会自动加载：
+Copy this repository into your project:
 
 ```text
 <project>/
@@ -35,15 +36,15 @@
             └── src/index.ts
 ```
 
-复制后重载配置（或在 TUI 里 `/reload`），输入 `/` 应该能看到 `rewind` 命令。
+Reload with `/reload` (or restart OpenCode). Typing `/` should now list `rewind`.
 
-### 方式二：全局（所有项目可用）
+### Global
 
 ```text
 ~/.config/opencode/plugins/rewind/
 ```
 
-或在 `~/.config/opencode/opencode.json(c)` 里显式声明：
+Or reference it explicitly in `~/.config/opencode/opencode.json(c)`:
 
 ```jsonc
 {
@@ -52,9 +53,7 @@
 }
 ```
 
-### 方式三：作为 npm 包
-
-发布到 npm 后：
+### From npm
 
 ```jsonc
 {
@@ -62,53 +61,55 @@
 }
 ```
 
-## 使用
+## Usage
 
 ```text
-/rewind                  # 交互式：列出检查点 → 选择 → 恢复
+/rewind
 
-# 或者直接对模型说：
-列出检查点
-恢复到第 2 个检查点
+# or just ask the model:
+list checkpoints
+restore checkpoint 2
 ```
 
-每个检查点代表**提交那条提示词之前的项目状态**，所以恢复它等于撤销那一轮以及之后的所有文件改动。
+A checkpoint represents the project state **before** that prompt was submitted, so restoring it
+reverts that turn and everything after it.
 
-## 数据存放
+## Storage
 
 ```text
 <project>/.opencode/rewind/
-├── history.json                 # 检查点索引
-└── snapshots/<id>/              # 每个检查点的完整文件快照
+├── history.json          # checkpoint index
+└── snapshots/<id>/       # full file copies
 ```
 
-删掉 `.opencode/rewind/` 目录即可清空所有历史。
+Delete `.opencode/rewind/` to wipe all history.
 
-## 限制
+## Limits
 
-- **只覆盖项目目录**：桌面、其他磁盘、系统设置不在快照范围内
-- **只回滚文件**：对话历史不跟着回退（对话回试用 OpenCode 自带的 `/undo`）
-- 跳过 `.git` `node_modules` `.opencode` `dist` `build` `.next` `coverage` `tmp` `logs` 等目录
-- 单个文件超过 50 MB 不备份
-- 项目文件数超过 5000 时跳过本次快照（只在历史里记一条说明，避免拖慢编辑器）
-- 最多保留最近 20 个检查点，超出自动删除最旧的
-- 恢复会删除"该检查点之后新建的文件"，这是预期行为，请确认后再执行
+- Covers only the **project directory**. Desktop, other drives, and system settings are not captured.
+- Restores **files only**; conversation history is untouched (use the built-in `/undo` for that).
+- Skips `.git` `node_modules` `.opencode` `dist` `build` `.next` `coverage` `tmp` `logs`, etc.
+- Skips individual files larger than 50 MB.
+- Skips the snapshot when a project exceeds 5000 files (records a note instead of slowing the editor).
+- Keeps the 20 most recent checkpoints; older ones are deleted automatically.
+- Restoring deletes files created after the chosen checkpoint. That is intended — confirm before restoring.
 
-## 安全提示
+## Safety notes
 
-- 恢复前会自动生成 `pre-restore-*` 快照，误操作还能再退回
-- 快照包含项目文件的完整副本，**可能含敏感内容**，不要提交到公开仓库
-- 大项目建议先手动 `/checkpoint`（如需，可自行扩展）或控制快照频率
+- Every restore creates a `pre-restore-*` checkpoint, so a mistake can be undone.
+- Snapshots contain full copies of project files and **may include sensitive data**. Do not commit
+  `.opencode/rewind/` to a public repository.
+- For large repositories, consider snapshotting less often.
 
-## 开发
+## Development
 
-插件是单文件 TypeScript，无构建步骤：
+Single-file TypeScript, no build step:
 
 ```text
 src/index.ts
 ```
 
-依赖 OpenCode 提供的 `@opencode/plugin` 运行时。修改后在项目里重载配置即可生效。
+It relies on the `@opencode/plugin` runtime provided by OpenCode. Reload configuration to apply changes.
 
 ## License
 
